@@ -7,7 +7,8 @@
 #   Environment name:     (leave blank)
 #   Allowed action:       npm publish (not only "npm stage publish")
 #
-# Trigger: pushing a version tag such as v0.1.0. The tag (minus the leading "v")
+# Trigger: pushing a version tag such as v0.1.0 or publishing a GitHub Release.
+# The tag (minus the leading "v")
 # must equal the "version" field in package.json or the job aborts before publishing.
 name: Publish Package to NPM
 
@@ -15,6 +16,12 @@ on:
   push:
     tags:
       - "v*.*.*"
+  release:
+    types: [published]
+
+concurrency:
+  group: npm-publish-${{ github.ref_name }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -64,4 +71,10 @@ jobs:
 
       # prepublishOnly re-runs test && build as a fail-fast guard.
       - name: Publish Package
-        run: npm publish --provenance --access public
+        run: |
+          PKG_VERSION="$(node -p "require('./package.json').version")"
+          if npm view "zod-factory@$PKG_VERSION" version --registry=https://registry.npmjs.org >/dev/null 2>&1; then
+            echo "zod-factory@$PKG_VERSION is already published"
+            exit 0
+          fi
+          npm publish --provenance --access public

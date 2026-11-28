@@ -433,17 +433,17 @@ The TypeScript Compiler API is powerful but verbose and dissimilar from Zod's AP
 
 ## Releasing
 
-Releases go to npm from GitHub Actions through [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) (OIDC). The workflow uses no npm token. `.github/workflows/publish.yml` runs **only when a `v*.*.*` tag is pushed**. Pushes to `main` do not publish.
+Releases go to npm from GitHub Actions through [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) (OIDC). The workflow uses no npm token. `.github/workflows/publish.yml` runs when a `v*.*.*` tag is pushed or a GitHub Release is published. The job verifies that the tag, without its leading `v`, matches `package.json`.
 
-1. **Check the trusted-publisher binding on npmjs.com** (zod-factory → Settings → Trusted publishing → GitHub Actions). It should list this repository, the workflow filename `publish.yml`, and a **blank** Environment. The allowed action must include **`npm publish`**, not only `npm stage publish`.
+1. **Check the trusted-publisher binding on npmjs.com** (zod-factory → Settings → Trusted publishing → GitHub Actions). Set the user to `rexfordessilfie`, repository to `zod-factory`, and workflow filename to `publish.yml`. Leave Environment blank. The allowed action must include **`npm publish`**. Permission to run `npm stage publish` alone is insufficient.
 2. **Merge the publish workflow to `main`.**
-3. **Tag the release** so the tag matches `package.json` (`version` is `0.1.0`):
+3. **From the merged commit on `main`, push the new tag** `v0.1.0`, which matches `package.json`. This starts `publish.yml`.
    ```bash
    git tag v0.1.0
    git push origin v0.1.0
    ```
-   You can also create a GitHub Release that makes the new tag `v0.1.0`. If no publish run starts, push the tag from the command line as shown above. The job stops if the tag (minus the `v`) does not equal the `package.json` version.
-4. **Wait for the "Publish Package to NPM" run** to finish. It upgrades npm to 11.5.1 or later, then runs `npm ci`, the tests, the build, and `npm publish --provenance --access public`.
+   You can optionally publish a GitHub Release for that tag afterward, or let the Release create the tag from the merged commit. A Release that creates the tag triggers the workflow through both the tag push and the published release event. Runs for the same tag are serialized, and each run skips publishing if the exact version already exists on npm.
+4. **Wait for the "Publish Package to NPM" run** to finish. It upgrades npm to 11.5.1 or later, then runs `npm ci`, the tests, and the build. If the version is absent from npm, the run executes `npm publish --provenance --access public`.
 5. **Verify the release:**
    ```bash
    npm view zod-factory version   # expect 0.1.0

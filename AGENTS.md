@@ -9,7 +9,7 @@ Notes for coding agents working on `zod-factory`.
 - `playground/`: example codegen scripts. They are not published.
 - `dist/`: build output from `tsc`. Only `dist` is published (`files` in package.json).
 - `.github/workflows/test.yml`: CI on push and pull requests to `main` (Node 22, 24, and 26).
-- `.github/workflows/publish.yml`: npm trusted publishing (OIDC) when a `v*.*.*` tag is pushed.
+- `.github/workflows/publish.yml`: npm trusted publishing (OIDC) when a `v*.*.*` tag is pushed or a GitHub Release is published.
 
 ## Checks
 
@@ -30,8 +30,8 @@ npm run build
 
 ## Release checklist (maintainer)
 
-1. On npmjs.com, confirm the trusted publisher entry: this repo, workflow `publish.yml`, Environment blank, and allowed action `npm publish`.
+1. On npmjs.com, confirm the trusted publisher entry uses user `rexfordessilfie`, repository `zod-factory`, and workflow filename `publish.yml`. Leave Environment blank. The allowed action must include `npm publish`. Permission to run `npm stage publish` alone is insufficient.
 2. Merge the workflow changes to `main`.
-3. Push the tag `vX.Y.Z` so it matches the `package.json` version, or create a GitHub Release for that tag.
+3. From the merged commit on `main`, push the new tag `v0.1.0` to start `publish.yml`. The tag must match the `package.json` version. Optionally publish a GitHub Release for that tag afterward, or let the Release create the tag from the merged commit. If the Release creates the tag, both the tag push and the published release event trigger the workflow. Runs for the same tag are serialized, and each run skips publishing if the exact version already exists on npm.
 4. Wait for `publish.yml` to finish.
 5. Check that `npm view zod-factory version` shows the new version and that provenance appears on npmjs.com.
