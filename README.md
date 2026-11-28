@@ -10,6 +10,8 @@ TypeScript Compiler API factory abstractions for generating [Zod](https://zod.de
 npm install zod-factory
 ```
 
+> **Version note:** This README describes **0.1.0**, the next release: it adds the fluent `zf` API and the creator coverage added in March 2026 (documented below). 0.1.0 is **not on npm yet**. The npm `latest` tag is still **0.0.10** until 0.1.0 is published.
+
 ## Quick Start
 
 ```typescript
@@ -428,6 +430,25 @@ ts-node "./codegen/codegen-openapi.ts" -d "sources" "openapi-schema:.*"
 ## Motivation
 
 The TypeScript Compiler API is powerful but verbose and dissimilar from Zod's API. `zod-factory` reduces this complexity with a concise, Zod-like interface that makes code generation simple, type-safe, and extensible.
+
+## Releasing
+
+Releases go to npm from GitHub Actions through [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) (OIDC). The workflow uses no npm token. `.github/workflows/publish.yml` runs when a `v*.*.*` tag is pushed or a GitHub Release is published. The job verifies that the tag, without its leading `v`, matches `package.json`.
+
+1. **Check the trusted-publisher binding on npmjs.com** (zod-factory → Settings → Trusted publishing → GitHub Actions). Set the user to `rexfordessilfie`, repository to `zod-factory`, and workflow filename to `publish.yml`. Leave Environment blank. The allowed action must include **`npm publish`**. Permission to run `npm stage publish` alone is insufficient.
+2. **Merge the publish workflow to `main`.**
+3. **From the merged commit on `main`, push the new tag** `v0.1.0`, which matches `package.json`. This starts `publish.yml`.
+   ```bash
+   git tag v0.1.0
+   git push origin v0.1.0
+   ```
+   You can optionally publish a GitHub Release for that tag afterward, or let the Release create the tag from the merged commit. A Release that creates the tag triggers the workflow through both the tag push and the published release event. Runs for the same tag are serialized, and each run skips publishing if the exact version already exists on npm.
+4. **Wait for the "Publish Package to NPM" run** to finish. It upgrades npm to 11.5.1 or later, then runs `npm ci`, the tests, and the build. If the version is absent from npm, the run executes `npm publish --provenance --access public`.
+5. **Verify the release:**
+   ```bash
+   npm view zod-factory version   # expect 0.1.0
+   ```
+   The package page on npmjs.com should show a provenance badge that links to the workflow run.
 
 ## Acknowledgements
 

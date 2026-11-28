@@ -1,26 +1,80 @@
+# Publishes zod-factory to npm via npm trusted publishing (OIDC). No token is used.
+#
+# One-time setup on npmjs.com (package Settings -> Trusted publishing -> GitHub Actions):
+#   Organization or user: rexfordessilfie
+#   Repository:           zod-factory
+#   Workflow filename:    publish.yml
+#   Environment name:     (leave blank)
+#   Allowed action:       npm publish (not only "npm stage publish")
+#
+# Trigger: pushing a version tag such as v0.1.0 or publishing a GitHub Release.
+# The tag (minus the leading "v")
+# must equal the "version" field in package.json or the job aborts before publishing.
 name: Publish Package to NPM
+
 on:
   push:
-    branches: ["main"]
+    tags:
+      - "v*.*.*"
+  release:
+    types: [published]
+
+concurrency:
+  group: npm-publish-${{ github.ref_name }}
+  cancel-in-progress: false
+
 permissions:
-  id-token: write  # Required for OIDC
   contents: read
+
 jobs:
   publish:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # Required for npm trusted publishing (OIDC)
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: "20.x"
+          node-version: "24"
           registry-url: "https://registry.npmjs.org"
+          package-manager-cache: false
+
+      # Trusted publishing needs npm >= 11.5.1; the npm bundled with Node may be older.
+      - name: Upgrade npm
+        run: npm install -g npm@^11.5.1
+
+      - name: Show versions
+        run: |
+          node -v
+          npm -v
+
+      - name: Verify tag matches package.json version
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          PKG_VERSION="$(node -p "require('./package.json').version")"
+          if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $PKG_VERSION"
+            exit 1
+          fi
+          echo "Publishing version $PKG_VERSION"
 
       - name: Install Dependencies
         run: npm ci
 
+      - name: Test
+        run: npm test
+
       - name: Build
         run: npm run build
 
+      # prepublishOnly re-runs test && build as a fail-fast guard.
       - name: Publish Package
-        run: npm publish --provenance --access public
+        run: |
+          PKG_VERSION="$(node -p "require('./package.json').version")"
+          if npm view "zod-factory@$PKG_VERSION" version --registry=https://registry.npmjs.org >/dev/null 2>&1; then
+            echo "zod-factory@$PKG_VERSION is already published"
+            exit 0
+          fi
+          npm publish --provenance --access public

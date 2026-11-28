@@ -6,9 +6,9 @@
   "types": "dist/index.d.ts",
   "scripts": {
     "clean": "rm -rf dist",
-    "build": "npm run clean; tsc -p tsconfig.json",
+    "build": "npm run clean && tsc -p tsconfig.json",
     "build:watch": "tsc -p tsconfig.json --watch",
-    "prepublishOnly": "npm run test; npm run build",
+    "prepublishOnly": "npm run test && npm run build",
     "test": "jest --coverage"
   },
   "keywords": [
